@@ -9,16 +9,18 @@
 //   node tools/bot.mjs trace 3         one run of level 3, second by second
 // Most of them take options: levels=4,5  runs=40  skill=0.5  hard=1 (the horde's health)  tough=1 (the boss's)
 // quick also takes to=5 (stops after level 5), several skills at once: skill=0.2,0.5,0.85, and how the bot treats the upgrade
-// trees: style=loyal (stays with a weapon it likes), mixed (takes any weapon) or none (never spends a point)
-// The other modes give every squad the usual number of upgrades from the trees, taken at random. trees=0 leaves them out.
+// trees: style=loyal (stays with a weapon it likes), trade (the same, and takes points instead of new weapons), mixed (takes any
+// weapon) or none (never spends a point)
+// The other modes give every squad the usual number of upgrades from the trees, taken at random. trees=0 leaves them out, and
+// trees=2 adds the points of someone who always took them instead of new weapons.
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Sim, rng } from '../src/sim.js';
-import { LEVELS, ROAD, WEAPONS, ASSISTS, upgradeCost, foeFor, ARRIVE } from '../src/data.js';
+import { LEVELS, ROAD, WEAPONS, ASSISTS, upgradeCost, foeFor, foeBy, ARRIVE } from '../src/data.js';
 import { HAZARDS } from '../src/hazards.js';
 import { faceOf, faceAt, isBad } from '../src/gates.js';
-import { TREES, earned, par, kindOf, xpOf, pointsOf, stateOf, take } from '../src/trees.js';
+import { TREES, earned, par, kindOf, xpOf, pointsOf, hasRoom, stateOf, take } from '../src/trees.js';
 
 const DT = 1 / 30;
 const lanesX = ROAD.lanes;
@@ -297,9 +299,10 @@ function grow(id, picks, n, r) {
 
 // A whole campaign from a new save, or from level `from` with the save in `start`, up to level `to`. It spends coins on the cheapest
 // upgrade, and when it may pick a new weapon, it takes any. How it uses the trees is up to its style: 'loyal' stays with a weapon it
-// likes, 'mixed' takes any it owns, and 'none' does the same but never spends a point. Points go to whatever can be taken.
+// likes, and so does 'trade', which would rather have one more point for that than a third weapon. 'mixed' takes any it owns, and
+// 'none' does the same but never spends a point. Points go to whatever can be taken.
 function campaign(seed, skill, from = 0, start = {}, to = LEVELS.length, style = 'loyal') {
-  const save = { squad: 0, rate: 0, damage: 0, coins: 0, weapons: ['rifle'], heroes: [], hero: null, xp: {}, picks: {}, beaten: from, ...start };
+  const save = { squad: 0, rate: 0, damage: 0, coins: 0, weapons: ['rifle'], heroes: [], hero: null, xp: {}, extra: {}, picks: {}, beaten: from, ...start };
   const r = rng(seed), tries = [], kits = [], first = [], own = rng(seed * 13 + 7);
   let liked = 'rifle';
   const spend = (id) => { if (id) save.picks[id] = grow(id, save.picks[id] || [], pointsOf(save, id), own); };
@@ -308,11 +311,11 @@ function campaign(seed, skill, from = 0, start = {}, to = LEVELS.length, style =
     do {
       const buy = () => ['squad', 'rate', 'damage'].sort((a, b) => upgradeCost(a, save[a]) - upgradeCost(b, save[b]) + (r() - 0.5))[0];
       for (let u = buy(); save.coins >= upgradeCost(u, save[u]); u = buy()) { save.coins -= upgradeCost(u, save[u]); save[u]++; }
-      const any = save.weapons[(r() * save.weapons.length) | 0], weapon = style === 'loyal' ? liked : any;
+      const any = save.weapons[(r() * save.weapons.length) | 0], weapon = style === 'loyal' || style === 'trade' ? liked : any;
       if (style !== 'none') { spend(weapon); spend(save.hero); }
       const kit = { squad: save.squad, rate: save.rate, damage: save.damage, weapon, hero: save.hero, parts: save.picks[weapon], skills: save.picks[save.hero] };
-      if (!t) { kits[level] = { ...kit }; foe = foeFor(level, kit); }
-      res = play({ level, kit: { ...kit, foe }, seed: (seed * 977 + level * 131 + t * 17) >>> 0, skill });
+      if (!t) { kits[level] = { ...kit, extra: save.extra[weapon] || 0 }; foe = foeFor(level, kit); }
+      res = play({ level, kit: { ...kit, foe: foe * foeBy(level, save.extra[weapon]) }, seed: (seed * 977 + level * 131 + t * 17) >>> 0, skill });
       if (!t) first[level] = res.won;
       save.coins += res.coins;
       for (const id of [weapon, save.hero]) if (id) save.xp[id] = Math.max(xpOf(save, id) + res.xp, res.won ? par(kindOf(id), level + 1) : 0);
@@ -322,7 +325,8 @@ function campaign(seed, skill, from = 0, start = {}, to = LEVELS.length, style =
     save.beaten = level + 1;
     const u = LEVELS[level].unlock || {};
     const left = Object.keys(WEAPONS).filter((id) => !save.weapons.includes(id));
-    if (u.weapon && left.length) {
+    if (u.weapon && style === 'trade' && save.weapons.length > 1 && hasRoom(save, liked)) save.extra[liked] = (save.extra[liked] || 0) + 1;
+    else if (u.weapon && left.length) {
       const got = left[(own() * left.length) | 0];
       save.weapons.push(got);
       save.xp[got] = par('weapon', level + 1);
@@ -331,7 +335,7 @@ function campaign(seed, skill, from = 0, start = {}, to = LEVELS.length, style =
     if (u.assist) save.hero = u.assist;
     if (u.coins) save.coins += u.coins;
   }
-  return { tries, kits, first, liked, picks: save.picks, xp: save.xp };
+  return { tries, kits, first, liked, picks: save.picks, xp: save.xp, extra: save.extra };
 }
 
 // ------------------------------------------------------------ running many at once
@@ -357,10 +361,12 @@ const guess = ARRIVE
   .map(([squad, u], l) => ({ squad, rate: u, damage: u, weapon: 'rifle', hero: l > 1 ? 'flare' : null }));
 // How many upgrades are usually taken on arrival, for the weapon and for the assist.
 const TAKEN = [[0, 0], [1, 0], [1, 0], [2, 1], [2, 1], [3, 2], [3, 2], [4, 3], [4, 3], [5, 4], [5, 4], [6, 4], [6, 5], [6, 5], [7, 6]];
-// The usual squad on level `l`, with `change` made to it. Every seed takes other upgrades.
+// The usual squad on level `l`, with `change` made to it. Every seed takes other upgrades. With trees = 2, its weapon also has one
+// more for every time it could have taken a point instead of a new weapon.
 const usual = (l, seed, change = {}, trees = 1) => {
   const kit = { ...guess[l], ...change }, r = rng(seed * 31 + l), [a, b] = trees ? TAKEN[l] : [0, 0];
-  return { ...kit, parts: grow(kit.weapon, [], a, r), skills: kit.hero ? grow(kit.hero, [], b, r) : [] };
+  const extra = trees === 2 ? Math.max(0, LEVELS.slice(0, l).filter((v) => v.unlock.weapon).length - 1) : 0;
+  return { ...kit, parts: grow(kit.weapon, [], a + extra, r), skills: kit.hero ? grow(kit.hero, [], b, r) : [], foe: foeBy(l, extra) };
 };
 const crowd = [170, 290, 370, 460, 950, 639, 782, 786, 974, 2785, 1349, 1192, 1348, 2658, 5441];       // the usual squad when the boss arrives
 const reasons = (runs) => { const why = {}; for (const r of runs) if (!r.won) { const k = r.why + (r.bossLeft < 1 ? `@boss` : ''); why[k] = (why[k] || 0) + 1; } return Object.entries(why).map(([k, v]) => `${k} ${v}`).join(', ') || '-'; };

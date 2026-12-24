@@ -264,6 +264,9 @@ h2 .due { padding: 6px 12px; border-radius: 15px; font-size: 18px; }
 }
 .rack .ico { font-size: 38px; filter: drop-shadow(0 2px 0 rgb(0 30 70 / .55)); }
 .rack:active { transform: translateY(2px); }
+.rack.stay { flex: none; min-height: 60px; flex-direction: row; justify-content: flex-start; gap: 12px; padding: 8px 14px; font-size: 14px; font-weight: 500; line-height: 1.25; letter-spacing: 0; text-align: left; }
+.stay b { display: block; font-size: 16px; font-weight: 700; }
+.stay.poor { background: linear-gradient(#5d6d82, #3e4a5c); box-shadow: inset 0 0 0 2.5px #8fa0b6, 0 3px 0 #17151c; }
 .rack.on { outline: 3px solid #fff; outline-offset: 2px; }
 .about { min-height: 45px; color: #fff !important; }
 .go.poor { background: #6d6550; color: #d8d2c0; box-shadow: 0 4px 0 #413c30; }
@@ -307,6 +310,7 @@ h2 .due { padding: 6px 12px; border-radius: 15px; font-size: 18px; }
   .foot { gap: 7px; } .barrier { height: 62px; } .barrier-t { font-size: 26px; } .gate { padding-top: 5px; } .gate-n { font-size: 25px; margin-bottom: 2px; } .gate-cost { padding: 4px 0; }
   .sheet { gap: 9px; } .lose li { padding-top: 5px; padding-bottom: 5px; }
   .choice .actions { grid-auto-flow: column; grid-auto-columns: 1fr; } .choice .actions > * { min-height: 52px; padding: 6px 8px; font-size: 18px; }
+  .racks { min-height: 84px; gap: 7px; } .rack { min-height: 69px; padding: 5px 4px; gap: 3px; } .rack .ico { font-size: 32px; } .rack.stay { min-height: 50px; padding: 5px 12px; line-height: 1.2; } .stay b { font-size: 15px; }
 }
-@media (max-width: 350px) { .slot-t { gap: 5px; padding: 4px 6px; } .slot-t .ico { font-size: 20px; } .slot-t strong { font-size: 14px; } .slot-b button, .kit .slot-b button { gap: 3px; padding: 0 3px; font-size: 13px; } .slot-b .due b { min-width: 18px; height: 18px; padding: 0 4px; font-size: 13px; } .node-t { font-size: 12px; } .rack { font-size: 12px; } .title { font-size: 26px; } .gate-name { font-size: 13px; } .barrier-t { font-size: 26px; } }
+@media (max-width: 350px) { .slot-t { gap: 5px; padding: 4px 6px; } .slot-t .ico { font-size: 20px; } .slot-t strong { font-size: 14px; } .slot-b button, .kit .slot-b button { gap: 3px; padding: 0 3px; font-size: 13px; } .slot-b .due b { min-width: 18px; height: 18px; padding: 0 4px; font-size: 13px; } .node-t { font-size: 12px; } .rack { font-size: 12px; } .stay b { font-size: 14px; } .title { font-size: 26px; } .gate-name { font-size: 13px; } .barrier-t { font-size: 26px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }

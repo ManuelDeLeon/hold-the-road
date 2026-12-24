@@ -2,10 +2,10 @@
 import { View } from './view.js';
 import { Sim, KINDS } from './sim.js';
 import { Sound } from './audio.js';
-import { Save, owed } from './save.js';
+import { Save, owed, canStay } from './save.js';
 import { UI } from './ui.js';
-import { ROAD, WORLDS, LEVELS, WEAPONS, UPGRADES, ASSISTS, BOSSES, upgradeCost, foeFor } from './data.js';
-import { earned, par, xpOf, kindOf, pointsOf, pointsFor, barFor } from './trees.js';
+import { ROAD, WORLDS, LEVELS, WEAPONS, UPGRADES, ASSISTS, BOSSES, upgradeCost, foeFor, foeBy } from './data.js';
+import { earned, par, xpOf, kindOf, pointsOf, barFor } from './trees.js';
 
 const REACH = 4.4;          // how far sideways the squad can be sent
 const PACE = 22;            // how fast the squad runs to a finger that is somewhere else
@@ -90,7 +90,7 @@ class Game {
   get world() { return WORLDS[LEVELS[this.level].world]; }
   kit() {
     const s = this.save.data, next = this.level === s.beaten;
-    return { ...s.up, weapon: s.weapon, hero: s.hero, parts: s.picks[s.weapon], skills: s.picks[s.hero], foe: next ? s.foe || foeFor(this.level, s.up) : 1 };
+    return { ...s.up, weapon: s.weapon, hero: s.hero, parts: s.picks[s.weapon], skills: s.picks[s.hero], foe: next ? (s.foe || foeFor(this.level, s.up)) * foeBy(this.level, s.extra[s.weapon]) : 1 };
   }
 
   // Puts the chosen level behind the home screen. With `keep`, soldiers already standing there stay put.
@@ -131,12 +131,13 @@ class Game {
     if (this.mode === 'home') { this.stage(); this.view.raise(this.ui.home()); }
   }
 
-  // The new weapon you picked. Like a new assist, it is as far as it would be if you had used it all along.
+  // The new weapon you picked. Like a new assist, it is as far as it would be if you had used it all along. If you picked the
+  // one you are using, it gets one more point instead.
   award(id) {
-    const s = this.save.data;
-    if (!owed(s) || s.weapons.includes(id)) return;
-    s.weapons.push(id);
-    this.catchUp(id, s.beaten);
+    const s = this.save.data, stay = id === s.weapon;
+    if (!owed(s) || (stay ? !canStay(s) : s.weapons.includes(id))) return;
+    if (stay) s.extra[id] = (s.extra[id] || 0) + 1;
+    else { s.weapons.push(id); this.catchUp(id, s.beaten); }
     this.save.write();
     this.sound.play('buy', 0.5);
   }
@@ -217,7 +218,7 @@ class Game {
     this.view.raise(null);
     this.sim.start();
     const started = this.sim, s = this.save.data;
-    if (this.level === s.beaten && !s.foe) { s.foe = this.sim.kit.foe; this.save.write(); }
+    if (this.level === s.beaten && !s.foe) { s.foe = foeFor(this.level, s.up); this.save.write(); }
     setTimeout(() => {
       if (this.sim !== started || this.mode === 'home') return;
       this.ui.hud();
@@ -286,7 +287,7 @@ class Game {
     const cheapest = Math.min(...Object.keys(UPGRADES).filter((k) => s.up[k] < UPGRADES[k].max).map((k) => upgradeCost(k, s.up[k])));
     this.ui.result({
       won, level, unlock, coins: Math.floor(sim.coins), left: sim.n, why: sim.why, progress: sim.way,
-      grown: Object.entries(this.before).map(([id, xp]) => ({ id, was: pointsOf(s, id) > pointsFor(kindOf(id), xp) ? 0 : barFor(kindOf(id), xp) ?? 1, points: pointsOf(s, id) - pointsFor(kindOf(id), xp), caught: caught.includes(id) })),
+      grown: Object.entries(this.before).map(([id, xp]) => { const more = pointsOf(s, id) - pointsOf(s, id, xp); return { id, was: more ? 0 : barFor(s, id, xp) ?? 1, points: more, caught: caught.includes(id) }; }),
       boss: sim.boss ? sim.boss.hp / sim.boss.max : 0, canBuy: s.coins >= cheapest,
       tip: sim.boss && sim.why === 'boss' ? BOSSES[level.boss.id].tip : null,
     });

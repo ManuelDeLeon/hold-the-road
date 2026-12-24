@@ -20,10 +20,12 @@ const FIRST = { weapon: 1, assist: 2 + LEVELS.findIndex((l) => l.unlock.assist) 
 export function par(kind, level) { let xp = 0; for (let l = FIRST[kind]; l <= level; l++) xp += worth(l); return xp; }
 export const kindOf = (id) => (id in ASSISTS ? 'assist' : 'weapon');
 export const xpOf = (save, id) => save.xp[id] || 0;
-export const pointsOf = (save, id) => pointsFor(kindOf(id), xpOf(save, id));
+// All its points: those it has earned, and one for every new weapon you gave up for it (`extra`). A tree has room for only so many.
+export const pointsOf = (save, id, xp = xpOf(save, id)) => Math.min(ROOM[id], pointsFor(kindOf(id), xp) + (save.extra[id] || 0));
+export const hasRoom = (save, id) => pointsOf(save, id) < ROOM[id];
 export const toSpend = (save, id) => pointsOf(save, id) - (save.picks[id]?.length || 0);
 // How many points it would have at par, if that is more than it has.
-export function behind(save, id) { const kind = kindOf(id), n = pointsFor(kind, par(kind, save.beaten)); return n > pointsOf(save, id) ? n : 0; }
+export function behind(save, id) { const n = pointsOf(save, id, par(kindOf(id), save.beaten)); return n > pointsOf(save, id) ? n : 0; }
 
 const pc = (v) => (v < 0 ? '\u2212' : '+') + Math.abs(v) + '%';
 // A plain upgrade: `by` percent more of everything in `keys`.
@@ -63,11 +65,13 @@ export const TREES = {
       rate: rate([1, 2], ['dmg']),
       range: more('Range', 15, ['range'], [2, 1], ['tight'], 'Pellets fly 15% further.'),
       shove: { name: 'Big shove', icon: 'push', at: [0, 2], from: ['pellet', 'dmg'], text: 'Every hit throws the enemy back, and whoever is beside him.', set: { shove: 0.55 } },
+      rico: { name: 'Ricochet', icon: 'ricochet', at: [0, 3], from: ['shove'], text: 'Pellets bounce off to a second enemy close by.', set: { rico: 0.2 } },
       close: { name: 'Point blank', icon: 'close', at: [1, 3], from: ['shove', 'rate', 'big'], text: '50% more damage to everything right in front of you.', set: { close: 1.5 } },
       big: big([2, 2], ['range', 'dmg'], 30),
-      fire: { name: 'Fire shells', icon: 'flame', at: [0, 4], from: ['shove', 'close'], text: 'Pellets set enemies on fire, and bosses too.', set: { heat: 1.6, burn: 2, warm: 0.5, sear: 0.5 }, paint: '#ff5a1f' },
+      run: { name: 'Run and gun', icon: 'run', at: [2, 3], from: ['big'], text: 'Shoots 35% faster while you are on the move.', set: { run: 0.35 } },
+      fire: { name: 'Fire shells', icon: 'flame', at: [0, 4], from: ['rico', 'close'], text: 'Pellets set enemies on fire, and bosses too.', set: { heat: 1.6, burn: 2, warm: 0.5, sear: 0.5 }, paint: '#ff5a1f' },
       both: { name: 'Both barrels', icon: 'shotgun', at: [1, 4], from: ['close'], text: 'Every fourth shot fires twice as many pellets.', set: { both: 2.2 }, paint: '#ffc935' },
-      slug: { name: 'Slugs', icon: 'heavy', at: [2, 4], from: ['close', 'big'], text: 'Every third shot is a heavy slug that goes right through whoever is first.', set: { slug: 0.85 }, paint: '#dfe6f0' },
+      slug: { name: 'Slugs', icon: 'heavy', at: [2, 4], from: ['close', 'run'], text: 'Every third shot is a heavy slug that goes right through whoever is first.', set: { slug: 0.85 }, paint: '#dfe6f0' },
     },
   },
 
@@ -271,9 +275,9 @@ export const TREES = {
 // ---------------------------------------------------------------- the rules
 export const pointsFor = (kind, xp = 0) => POINTS[kind].filter((need) => xp >= need).length;
 // How full the bar to the next point is, or null when there are no more to earn.
-export function barFor(kind, xp = 0) {
-  const steps = POINTS[kind], n = pointsFor(kind, xp), from = n ? steps[n - 1] : 0;
-  return n === steps.length ? null : (xp - from) / (steps[n] - from);
+export function barFor(save, id, xp = xpOf(save, id)) {
+  const steps = POINTS[kindOf(id)], n = pointsFor(kindOf(id), xp), from = n ? steps[n - 1] : 0;
+  return n === steps.length || pointsOf(save, id, xp) === ROOM[id] ? null : (xp - from) / (steps[n] - from);
 }
 export const rivals = (id, node) => (TREES[id].either.find((g) => g.includes(node)) || []).filter((k) => k !== node);
 
@@ -287,6 +291,11 @@ function held(id, picks) {
   }
   return out;
 }
+// The most upgrades you can have at once: goes through every way to choose from the groups.
+const ROOM = Object.fromEntries(Object.entries(TREES).map(([id, { nodes, either }]) => {
+  const shut = either.reduce((all, g) => all.flatMap((out) => g.map((k) => [...out, ...g.filter((o) => o !== k)])), [[]]);
+  return [id, Math.max(...shut.map((out) => held(id, Object.keys(nodes).filter((k) => !out.includes(k))).length))];
+}));
 // Makes sense of upgrades from a save: no more than there are points for.
 export function fit(id, picks, max) {
   const list = held(id, Array.isArray(picks) ? picks : []);

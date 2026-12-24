@@ -443,5 +443,8 @@ export function foeFor(i, up) {
   const [squad, other] = ARRIVE[i], over = strength(up.squad, up.rate, up.damage) / strength(squad, other, other);
   return Math.min(5, Math.max(1, Math.pow(over / 1.06, 0.9)));
 }
+// The same for each point you took instead of a new weapon, but that costs you less than half of what the point brings. It goes
+// by the weapon you bring along, so after a loss you can change to one without such points and don't pay for them.
+export const foeBy = (i, extra = 0) => (i < WORLDS[0].levels.length ? 1 : 1 + 0.045 * extra);
 
 export const LEVELS = WORLDS.flatMap((w, world) => w.levels.map((l) => ({ ...l, world }))).map((l, i) => ({ ...l, number: i + 1 }));

@@ -3,14 +3,14 @@
 import { el, button, named } from './dom.js';
 import { icon } from './icons.js';
 import { WEAPONS, ASSISTS } from './data.js';
-import { TREES, POINTS, kindOf, xpOf, pointsOf, toSpend, behind, barFor, stateOf, rivals, take, give } from './trees.js';
+import { TREES, pointsOf, toSpend, behind, barFor, hasRoom, stateOf, rivals, take, give } from './trees.js';
 
 export const itemOf = (id) => WEAPONS[id] || ASSISTS[id];
 export const points = (n) => `${n} point${n === 1 ? '' : 's'}`;
 
 // How far the next point is. `was` is where the bar starts from, if it is to grow.
 export function xpBar(s, id, was) {
-  const now = barFor(kindOf(id), xpOf(s, id)) ?? 1, fill = el('i');
+  const now = barFor(s, id) ?? 1, fill = el('i');
   fill.style.transform = `scaleX(${was ?? now})`;
   if (was !== undefined) setTimeout(() => { fill.style.transform = `scaleX(${now})`; }, 350);
   return el('span', 'xp', fill);
@@ -38,7 +38,7 @@ function lines(id, picks, high) {
 }
 
 export function openTree(ui, id, back) {
-  const { g } = ui, item = itemOf(id), name = item.name.toLowerCase(), { nodes, either } = TREES[id], kind = kindOf(id);
+  const { g } = ui, item = itemOf(id), name = item.name.toLowerCase(), { nodes, either } = TREES[id];
   const high = TOP + STEP * Math.max(...Object.values(nodes).map((n) => n.at[1])) + HIGH;
   const say = (k) => nodes[k].name + (nodes[k].plus ? ' ' + nodes[k].plus : '');
   const list = (ks, word) => (ks.length < 2 ? ks.map(say).join('') : `${ks.slice(0, -1).map(say).join(', ')} ${word} ${say(ks.at(-1))}`);
@@ -56,8 +56,8 @@ export function openTree(ui, id, back) {
   // What the upgrade you tapped does, and what can be done with it.
   const about = (picks, free) => {
     if (!on) {
-      const s = g.save.data, done = pointsOf(s, id) === POINTS[kind].length, late = behind(s, id);
-      const how = done ? 'You have earned every point there is.' : late ? `Beat level ${s.beaten} with the ${name} to catch up: it will have ${points(late)}.` : `You earn points by playing with the ${name}, also when you lose.`;
+      const s = g.save.data, late = behind(s, id);
+      const how = !hasRoom(s, id) ? 'You have every point there is room for.' : barFor(s, id) === null ? 'You have earned every point you can earn by playing.' : late ? `Beat level ${s.beaten} with the ${name} to catch up: it will have ${points(late)}.` : `You earn points by playing with the ${name}, also when you lose.`;
       const text = free ? `You have ${points(free)} to spend. Tap a blue upgrade to see what it does.` : `${how} You can give an upgrade back and take another at any time.`;
       return [[el('p', '', text)], before ? button('plain', () => change(before), 'Undo') : picks.length > 1 ? button('plain', () => { const was = picks; change([]); before = was; draw(); }, 'Give all back') : null];
     }
@@ -66,7 +66,7 @@ export function openTree(ui, id, back) {
     const notes = [];
     if (state === 'shut') notes.push(`Take ${list(n.from, 'or')} first.`);
     else if (state === 'other') notes.push(`You have ${list(lost.filter((k) => foes.includes(k)), 'and')}. Only one of them can be yours.`);
-    else if (state === 'open' && !can) notes.push(`You need another point for this. Play with the ${name} to earn it.`);
+    else if (state === 'open' && !can) notes.push(barFor(g.save.data, id) === null ? 'You need another point for this, and you have earned every one you can earn by playing.' : `You need another point for this. Play with the ${name} to earn it.`);
     else if (state === 'open' && foes.length) notes.push(`If you take it, ${list(foes, 'and')} ${foes.length > 1 ? 'are' : 'is'} closed.`);
     if (can && also.length) notes.push(`${state === 'mine' ? 'Giving it back' : 'The change'} also gives back ${list(also, 'and')}.`);
     return [[el('strong', '', say(on)), el('p', '', n.text, ...(notes.length ? [' ', el('span', 'then', notes.join(' '))] : []))],
@@ -74,11 +74,11 @@ export function openTree(ui, id, back) {
   };
 
   function draw() {
-    const s = g.save.data, picks = s.picks[id] || [], free = toSpend(s, id), bar = barFor(kind, xpOf(s, id)), at = document.activeElement?.dataset?.k;
+    const s = g.save.data, picks = s.picks[id] || [], free = toSpend(s, id), bar = barFor(s, id), at = document.activeElement?.dataset?.k;
     head.replaceChildren(el('span', 'tree-name', icon(id), item.name), ...(free ? [el('span', 'due', points(free))] : []));
     const fill = el('div', 'fill');
     fill.style.transform = `scaleX(${bar ?? 1})`;
-    rail.replaceChildren(fill, el('span', 'track-t', bar === null ? `All ${POINTS[kind].length} points earned` : 'Next point'));
+    rail.replaceChildren(fill, el('span', 'track-t', bar === null ? `All ${pointsOf(s, id)} points earned` : 'Next point'));
     body.replaceChildren(lines(id, picks, high), ...Object.entries(nodes).map(([k, n]) => {
       const state = stateOf(id, picks, k), poor = state === 'open' && !free;
       const b = button(`node ${state}${poor ? ' poor' : ''}${on === k ? ' on' : ''}${n.plus ? '' : ' trick'}`, () => look(k), n.plus ? el('span', 'node-n', n.plus) : icon(n.icon), el('span', 'node-t', n.name));

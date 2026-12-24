@@ -3,7 +3,7 @@ import { icon } from './icons.js';
 import { el, button, press, named, coins, num, pct } from './dom.js';
 import { itemOf, openTree, points, xpBar } from './uitree.js';
 import { WEAPONS, UPGRADES, BOOSTS, ASSISTS, BOSSES, WORLDS, LEVELS, upgradeCost } from './data.js';
-import { par, pointsFor, pointsOf, toSpend, behind } from './trees.js';
+import { par, pointsFor, pointsOf, toSpend, behind, hasRoom } from './trees.js';
 import { others, owed, nextWeapon } from './save.js';
 
 // How the weapons you can choose from are set out, by how many there are.
@@ -167,7 +167,7 @@ export class UI {
       if (using) { b.setAttribute('aria-pressed', 'true'); first = b; }
       return this.pair(b, id, () => this.weapons(back));
     });
-    if (next) rows.push(el('p', 'next', `Beat level ${next} and pick one of these:`),
+    if (next) rows.push(el('p', 'next', `Beat level ${next} and pick one of these${s.weapons.length > 1 ? ', or a point for the one you use' : ''}:`),
       ...left.map((id) => el('div', 'row shut', icon(id), el('span', 'row-t', el('strong', '', WEAPONS[id].name), el('span', '', WEAPONS[id].text)))));
     this.list('Pick a weapon', late ? el('p', '', `Beat level ${s.beaten} with one that has fallen behind, and it catches up.`) : null, rows, back, first);
   }
@@ -177,29 +177,38 @@ export class UI {
     const g = this.g, s = g.save.data, ids = others(s), next = nextWeapon(s), home = () => (owed(s) ? this.newWeapon() : g.view.raise(this.home()));
     const about = el('p', 'about', 'Tap a weapon to see what it does.');
     let on = null;
-    const racks = ids.map((id) => {
+    const racks = [], rack = (id, text, ...words) => {
       const b = button('rack', () => {
+        if (!text) return this.refuse(b);
         on = id;
         racks.forEach((r) => { r.classList.toggle('on', r === b); r.setAttribute('aria-pressed', String(r === b)); });
-        about.textContent = WEAPONS[id].text;
+        about.textContent = text;
         for (const t of take) { t.classList.remove('poor'); t.removeAttribute('aria-disabled'); }
         g.sound.play('tap', 0.5);
-      }, icon(id), el('span', '', WEAPONS[id].name));
+      }, icon(id), el('span', '', ...words));
       b.setAttribute('aria-pressed', 'false');
+      racks.push(b);
       return b;
-    });
-    // A new weapon comes with points to spend, so its tree opens when you want to use it right away.
+    };
+    const shelves = RACKS[ids.length].map((n) => el('div', 'racks-r', ...ids.splice(0, n).map((id) => rack(id, WEAPONS[id].text, WEAPONS[id].name))));
+    // From the second time on there is something else to pick: one more point for the weapon you use, if its tree has room for it.
+    let stay = null;
+    if (s.weapons.length > 1) {
+      const room = hasRoom(s, s.weapon);
+      stay = rack(s.weapon, room && 'One more upgrade, on top of those you earn by playing.', el('b', '', `1 more point for your ${WEAPONS[s.weapon].name.toLowerCase()}`), room ? 'Instead of a new weapon' : 'There is no upgrade left for it to buy');
+      stay.classList.add('stay');
+      if (!room) { stay.classList.add('poor'); stay.setAttribute('aria-disabled', 'true'); }
+    }
+    // Either way there are points to spend, so the tree opens when you want to use it right away.
     const take = [['go', 'Take and use it', () => { g.equip(on); openTree(this, on, home); }], ['plain', 'Take it for later', () => g.home()]].map(([cls, text, then]) => {
       const b = button(`${cls} poor`, () => { if (!on) return this.refuse(b); g.award(on); then(); }, text);
       b.setAttribute('aria-disabled', 'true');
       return b;
     });
     about.setAttribute('aria-live', 'polite');
-    const later = next ? `, and you pick another after level ${next}` : '';
-    let at = 0;
     const page = this.sheet('Pick your new weapon', [
-      el('p', '', `Choose one. It comes with ${points(pointsFor('weapon', par('weapon', s.beaten)))} to spend${later}.`),
-      el('div', 'racks', ...RACKS[ids.length].map((n) => el('div', 'racks-r', ...racks.slice(at, at += n)))), about], take, 'choice'), box = page.firstChild;
+      el('p', '', `It comes with ${points(pointsFor('weapon', par('weapon', s.beaten)))} to spend.${next ? ` You pick another after level ${next}.` : ''}`),
+      el('div', 'racks', ...shelves), ...(stay ? [stay] : []), about], take, 'choice'), box = page.firstChild;
     box.tabIndex = -1;
     this.over(page, box);
   }
