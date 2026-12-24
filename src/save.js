@@ -12,7 +12,8 @@ const KEY = 'hold-the-road.save.v1';
 const fresh = () => ({ v: 3, start: 0, rev: 0, coins: 0, earned: 0, up: { squad: 0, rate: 0, damage: 0 }, beaten: 0, foe: 0, weapons: ['rifle'], weapon: 'rifle', heroes: [], hero: null, xp: {}, picks: {}, mute: false, seen: {} });
 
 // Some levels let you pick a new weapon. Which ones you don't have, how many you still have to pick, and which level brings the
-// next one after those, or 0 if that was the last. Only their number counts: whoever has more than usual waits for the others.
+// next one after those, or 0 if that was the last. Only the number of weapons counts, so whoever has one more than usual gets
+// the next one later.
 const given = (beaten) => LEVELS.slice(0, beaten).filter((l) => l.unlock.weapon).length;
 export const others = (s) => Object.keys(WEAPONS).filter((id) => !s.weapons.includes(id));
 export const owed = (s) => Math.max(0, given(s.beaten) + 1 - s.weapons.length);

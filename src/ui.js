@@ -306,11 +306,11 @@ export class UI {
       title = r.unlock?.end ? 'You held the road' : r.unlock?.world ? `${WORLDS[r.level.world].name} cleared` : `Level ${n} cleared`;
       body.push(el('p', '', `${boss.name} is down. ${r.left === 1 ? 'One soldier' : num(r.left) + ' soldiers'} left standing.`), pay, this.growth(r.grown, n));
       const u = r.unlock;
-      if (u?.assist) { const a = ASSISTS[u.assist]; body.push(this.won(u.assist, a.name, `${a.text} Kills charge it. Tap its button to call it in.`, 'New assist')); }
-      if (u?.back) body.push(this.won('chest', `${num(u.coins)} coins`, `This level brings the ${ASSISTS[u.back].name.toLowerCase()}. You had already bought it, so you get your coins back.`, 'Refund'));
-      else if (u?.coins) body.push(this.won('chest', `${num(u.coins)} coins`, 'Loot from the fight, already in your purse.', 'Bonus'));
-      if (u?.world) body.push(this.won('road', WORLDS[u.world].name, WORLDS[u.world].text, 'New world'));
-      if (u?.end) body.push(this.won('slayer', 'All 15 levels beaten', 'Every road stays open. Go back with another weapon whenever you like.'));
+      if (u?.assist) { const a = ASSISTS[u.assist]; body.push(this.loot(u.assist, a.name, `${a.text} Kills charge it. Tap its button to call it in.`, 'New assist')); }
+      if (u?.back) body.push(this.loot('chest', `${num(u.coins)} coins`, `This level brings the ${ASSISTS[u.back].name.toLowerCase()}. You had already bought it, so you get your coins back.`, 'Refund'));
+      else if (u?.coins) body.push(this.loot('chest', `${num(u.coins)} coins`, 'Loot from the fight, already in your purse.', 'Bonus'));
+      if (u?.world) body.push(this.loot('road', WORLDS[u.world].name, WORLDS[u.world].text, 'New world'));
+      if (u?.end) body.push(this.loot('slayer', 'All 15 levels beaten', 'Every road stays open. Go back with another weapon whenever you like.'));
       actions.push(button('go', () => g.home(), owed(g.save.data) ? 'Pick your new weapon' : 'Continue'));
     } else {
       title = r.why === 'boss' ? `${boss.name} crushed your squad` : r.why === 'bomb' ? 'A bomb finished your squad' : 'The horde broke through';
@@ -329,8 +329,9 @@ export class UI {
     this.count(total, r.coins);
   }
 
-  won(ico, name, text, kind) {
-    return el('div', 'won-t', icon(ico), el('div', 'row-t', kind ? el('span', 'kind', kind) : null, el('strong', '', name), el('span', '', text)));
+  // Something you have won, on the screen at the end of a level.
+  loot(ico, name, text, kind) {
+    return el('div', 'loot', icon(ico), el('div', 'row-t', kind ? el('span', 'kind', kind) : null, el('strong', '', name), el('span', '', text)));
   }
 
   count(node, to) {

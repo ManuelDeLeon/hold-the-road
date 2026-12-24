@@ -296,8 +296,8 @@ function grow(id, picks, n, r) {
 }
 
 // A whole campaign from a new save, or from level `from` with the save in `start`, up to level `to`. It spends coins on the cheapest
-// upgrade, and picks any weapon as a prize. How it uses the trees is up to its style: 'loyal' stays with a weapon it likes, 'mixed'
-// takes any it owns, and 'none' does the same but never spends a point. Points go to whatever can be taken.
+// upgrade, and when it may pick a new weapon, it takes any. How it uses the trees is up to its style: 'loyal' stays with a weapon it
+// likes, 'mixed' takes any it owns, and 'none' does the same but never spends a point. Points go to whatever can be taken.
 function campaign(seed, skill, from = 0, start = {}, to = LEVELS.length, style = 'loyal') {
   const save = { squad: 0, rate: 0, damage: 0, coins: 0, weapons: ['rifle'], heroes: [], hero: null, xp: {}, picks: {}, beaten: from, ...start };
   const r = rng(seed), tries = [], kits = [], first = [], own = rng(seed * 13 + 7);
@@ -323,10 +323,10 @@ function campaign(seed, skill, from = 0, start = {}, to = LEVELS.length, style =
     const u = LEVELS[level].unlock || {};
     const left = Object.keys(WEAPONS).filter((id) => !save.weapons.includes(id));
     if (u.weapon && left.length) {
-      const prize = left[(own() * left.length) | 0];
-      save.weapons.push(prize);
-      save.xp[prize] = par('weapon', level + 1);
-      if (own() < 0.4) liked = prize;
+      const got = left[(own() * left.length) | 0];
+      save.weapons.push(got);
+      save.xp[got] = par('weapon', level + 1);
+      if (own() < 0.4) liked = got;
     }
     if (u.assist) save.hero = u.assist;
     if (u.coins) save.coins += u.coins;
@@ -354,9 +354,9 @@ export function pool() {
 const mean = (a) => a.reduce((s, v) => s + v, 0) / (a.length || 1);
 // Assumed upgrades on arrival, so levels can be tuned separately.
 const guess = ARRIVE
-  .map(([squad, u], l) => ({ squad, rate: u, damage: u, weapon: 'rifle', hero: l > 2 ? 'flare' : null }));
+  .map(([squad, u], l) => ({ squad, rate: u, damage: u, weapon: 'rifle', hero: l > 1 ? 'flare' : null }));
 // How many upgrades are usually taken on arrival, for the weapon and for the assist.
-const TAKEN = [[0, 0], [1, 0], [1, 0], [1, 1], [2, 1], [2, 2], [2, 2], [2, 3], [3, 3], [3, 4], [4, 4], [4, 5], [4, 5], [4, 6], [5, 6]];
+const TAKEN = [[0, 0], [1, 0], [1, 0], [2, 1], [2, 1], [3, 2], [3, 2], [4, 3], [4, 3], [5, 4], [5, 4], [6, 4], [6, 5], [6, 5], [7, 6]];
 // The usual squad on level `l`, with `change` made to it. Every seed takes other upgrades.
 const usual = (l, seed, change = {}, trees = 1) => {
   const kit = { ...guess[l], ...change }, r = rng(seed * 31 + l), [a, b] = trees ? TAKEN[l] : [0, 0];

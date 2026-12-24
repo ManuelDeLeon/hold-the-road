@@ -311,7 +311,7 @@ export const WORLDS = [
         right: [{ t: 0, kind: 'gates', val: 9, run: 'o' }, { t: 18, kind: 'gates', val: 16, run: 'oor' }, { t: 42, kind: 'bombs', hp: 700, grow: 3, every: 9.5, until: 60 }, { t: 62, kind: 'gates', val: 24, run: 'oo-' }],
         boss: { id: 'knight2', hp: 150000, squad: 350 },
         pay: { horde: 240, boss: 150 },
-        unlock: { coins: 300 },
+        unlock: { coins: 200 },
       },
       {
         hp: [3, 32300], speed: 1.3, picks: [0.4, 0.7],
@@ -335,7 +335,7 @@ export const WORLDS = [
         right: [{ t: 0, kind: 'gates', val: 8, run: 'i' }, { t: 14, kind: 'gates', val: 12, run: 'i-i+' }, { t: 42, kind: 'gates', val: 18, run: 'i-ir-' }],
         boss: { id: 'yeti', hp: 356000, squad: 639 },
         pay: { horde: 380, boss: 180 },
-        unlock: { coins: 450 },
+        unlock: { coins: 300 },
       },
       {
         hp: [2.4, 53500], speed: 1.28, picks: [0.42, 0.72], split: 1.5,
@@ -355,7 +355,7 @@ export const WORLDS = [
         right: [{ t: 3, kind: 'bombs', hp: 700, grow: 3, every: 10, until: 36 }, { t: 38, kind: 'gates', val: 30, run: 'i-oi-r' }],
         boss: { id: 'yeti2', hp: 277000, squad: 786 },
         pay: { horde: 520, boss: 260 },
-        unlock: { coins: 600 },
+        unlock: { coins: 500 },
       },
       {
         hp: [2.8, 86500], speed: 1.32, picks: [0.42, 0.72],
@@ -365,7 +365,7 @@ export const WORLDS = [
         right: [{ t: 0, kind: 'gates', val: 12, run: 'o' }, { t: 14, kind: 'bombs', hp: 1200, grow: 2, every: 10, until: 32 }, { t: 33, kind: 'gates', val: 30, run: 'oi-r' }],
         boss: { id: 'witch2', hp: 613000, squad: 974 },
         pay: { horde: 600, boss: 300 },
-        unlock: { coins: 800 },
+        unlock: { coins: 600 },
       },
       {
         hp: [3, 472000], speed: 1.32, picks: [0.4, 0.7],
@@ -398,7 +398,7 @@ export const WORLDS = [
         right: [{ t: 0, kind: 'gates', val: 14, run: 'n-' }, { t: 14, kind: 'bombs', hp: 1800, grow: 2, every: 10, until: 32 }, { t: 33, kind: 'gates', val: 44, run: 'n-r' }],
         boss: { id: 'golem', hp: 1090000, squad: 1192 },
         pay: { horde: 940, boss: 500 },
-        unlock: { coins: 1200 },
+        unlock: { coins: 1000 },
       },
       {
         hp: [4, 228000], speed: 1.34, picks: [0.42, 0.72],
@@ -407,7 +407,7 @@ export const WORLDS = [
         right: [{ t: 0, kind: 'gates', val: 16, run: '3-' }, { t: 22, kind: 'bombs', hp: 3500, grow: 2, every: 9.5, until: 44 }, { t: 46, kind: 'gates', val: 60, run: '3-n' }],
         boss: { id: 'wagon2', hp: 817000, squad: 1348 },
         pay: { horde: 1080, boss: 600 },
-        unlock: { coins: 1500 },
+        unlock: { coins: 1200 },
       },
       {
         hp: [4.4, 366000], speed: 1.35, picks: [0.42, 0.72],
@@ -416,7 +416,7 @@ export const WORLDS = [
         right: [{ t: 3, kind: 'bombs', hp: 1500, grow: 3, every: 9.5, until: 22 }, { t: 20, kind: 'gates', val: 40, run: '3-' }, { t: 38, kind: 'gates', val: 70, run: 'n-O' }],
         boss: { id: 'golem2', hp: 2300000, squad: 2658 },
         pay: { horde: 1240, boss: 750 },
-        unlock: { coins: 2000 },
+        unlock: { coins: 1300 },
       },
       {
         hp: [5, 1730000], speed: 1.35, picks: [0.4, 0.7],
@@ -435,7 +435,7 @@ export const WORLDS = [
 // with more upgrades than usual meets a horde and a boss that are tougher to match. It is settled on that first visit:
 // whatever you buy after a loss helps in full.
 // ARRIVE: the usual upgrades on arrival, as [squad size, fire rate and damage]. The bot measures them.
-export const ARRIVE = [[0, 0], [0, 1], [1, 2], [2, 3], [4, 4], [5, 6], [6, 7], [7, 7], [8, 9], [9, 10], [10, 11], [11, 11], [11, 12], [12, 13], [13, 14]];
+export const ARRIVE = [[0, 0], [0, 1], [1, 2], [2, 3], [4, 5], [5, 6], [7, 7], [7, 8], [8, 9], [9, 10], [10, 11], [11, 11], [12, 12], [12, 13], [13, 14]];
 const strength = (squad, rate, damage) =>
   Math.pow(SQUAD.start + UPGRADES.squad.step * squad, 0.35) * (1 + UPGRADES.rate.step * rate) * (1 + UPGRADES.damage.step * damage);
 export function foeFor(i, up) {
