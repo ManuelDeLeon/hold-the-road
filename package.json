@@ -1,0 +1,11 @@
+{
+  "name": "hold-the-road",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "python3 -m http.server 8080",
+    "bot": "node tools/bot.mjs",
+    "deploy": "node tools/pwa.mjs && git add -A && git commit -m \"Update the game\" && git push"
+  }
+}
