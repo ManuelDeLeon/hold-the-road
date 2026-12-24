@@ -1,16 +1,21 @@
 // Writes sw.js: the list of files the installed game keeps for offline play, each with its checksum.
-// Run it after any change to the game (`npm run deploy` does), or installed copies won't see the change.
+// It reads what is staged in git, not the folder, so the checksums fit the commit even if files are being edited meanwhile.
+// `npm run deploy` stages, runs this and publishes. Without it, installed copies won't see a change.
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 
 const root = new URL('../', import.meta.url);
 const sum = (bytes) => 'sha256-' + createHash('sha256').update(bytes).digest('base64');
-const inside = (dir, end) => readdirSync(new URL(dir, root)).filter((f) => f.endsWith(end)).sort().map((f) => dir + f);
+const git = (...args) => execFileSync('git', args, { cwd: root, maxBuffer: 1e8 });
+const staged = git('ls-files').toString().trim().split('\n').sort();
+const inside = (dir, end) => staged.filter((f) => f.startsWith(dir) && f.endsWith(end));
+const read = (f) => git('show', ':' + f);
 
 const files = {};
-const html = readFileSync(new URL('index.html', root), 'utf8');
+const html = read('index.html').toString();
 for (const f of ['index.html', 'manifest.webmanifest', ...inside('css/', '.css'), ...inside('fonts/', '.woff2'), ...inside('icons/', '.png'), ...inside('src/', '.js')]) {
-  files[f === 'index.html' ? './' : f] = sum(readFileSync(new URL(f, root)));
+  files[f === 'index.html' ? './' : f] = sum(read(f));
 }
 for (const [, url] of html.matchAll(/rel="modulepreload" href="(https:[^"]+)"/g)) {
   const res = await fetch(url);

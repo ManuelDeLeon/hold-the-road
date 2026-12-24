@@ -6,6 +6,6 @@
   "scripts": {
     "start": "python3 -m http.server 8080",
     "bot": "node tools/bot.mjs",
-    "deploy": "node tools/pwa.mjs && git add -A && git commit -m \"Update the game\" && git push"
+    "deploy": "git add -A && node tools/pwa.mjs && git add sw.js && git commit -m \"Update the game\" && git push"
   }
 }
